@@ -309,7 +309,7 @@ lần cập nhật. Lượt bắt chước chạy thật từ 17:37; tiến trì
 
 | | Bắt chước | PPO từ đầu |
 |---|---|---|
-| Bước đã học | 90.797 | khoảng 250.000 |
+| Bước đã học | 90.797 | 220.160 |
 | Tốc độ | khoảng 120–150 bước/giây | khoảng 125 bước/giây |
 | Giống bot trên ván mẫu đang học | 40% → 62% | – |
 | Giống bot trên ván kiểm tra chưa từng thấy | 44% → 53% → 55% | – |

@@ -67,6 +67,47 @@ def training_rows(model):
     return rows
 
 
+def imitation_rows(model):
+    """Rows for an imitation-learning run, read from its text log (the upstream code
+    writes that run's log.csv without a header and without flushing it).
+
+    U 7 | F 016524 | FPS 0145 | D 109 | H 2.029 | pL .. | vL .. | pA 0.397 | vA .. | ...
+    Validation: D 3 | pA 0.372 | vA -0.048 | R 0.000 | S 0.000 | bS 0.000
+    """
+    def fields(line):
+        out = {}
+        for part in line.split("|"):
+            kv = part.split()
+            if len(kv) == 2:
+                try:
+                    out[kv[0]] = float(kv[1])
+                except ValueError:
+                    pass
+        return out
+
+    rows = []
+    try:
+        with open(f"/logs/train-{model}.log", errors="replace") as f:
+            for line in f:
+                if line.startswith("U "):
+                    d = fields(line[2:].replace(" | F", "| F", 1))
+                    row = dict.fromkeys(KEEP)
+                    row.update(frames=d.get("F"), FPS=d.get("FPS"), duration=d.get("D"),
+                               entropy_lvl0=d.get("H"))
+                    try:
+                        row["update"] = float(line.split("|")[0].split()[1])
+                    except (IndexError, ValueError):
+                        pass
+                    rows.append(row)
+                elif line.startswith("Validation:") and rows:
+                    d = fields(line.split(":", 1)[1])
+                    rows[-1].update(rreturn0_mean=d.get("R"), success_rate=d.get("S"),
+                                    policy_accuracy=d.get("pA"))
+    except OSError:
+        pass
+    return rows
+
+
 def eval_results(model, n=5):
     """Last evaluation results from the training log: (reward, success rate)."""
     out = []
@@ -125,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/status":
             ms = models()
             for m in ms:
-                m["rows"] = training_rows(m["name"])
+                m["rows"] = training_rows(m["name"]) or imitation_rows(m["name"])
                 m["evals"] = eval_results(m["name"])
                 m["checkpoint_time"] = checkpoint_time(m["name"])
             body = json.dumps({"now": time.time(), "models": ms,
