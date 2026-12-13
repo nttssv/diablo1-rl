@@ -18,7 +18,8 @@ nên cho AI chơi không vi phạm điều khoản nào và không ảnh hưởn
 | `setup.sh` | Tải mã nguồn gốc, vá, dựng image Docker, khởi động container và bắt đầu huấn luyện |
 | `docker/Dockerfile.arm64` | Bản Linux arm64 chỉ dùng CPU (bản gốc cần GPU NVIDIA) |
 | `docker/Dockerfile.view` | Thêm màn hình ảo và noVNC để xem đồ hoạ game trên trình duyệt |
-| `patches/apple-silicon.patch` | Sửa `ai/futex.py` để chạy trên chip ARM (mã gốc chỉ hỗ trợ x86-64) |
+| `patches/apple-silicon.patch` | Sửa `ai/futex.py` để chạy trên chip ARM (mã gốc chỉ hỗ trợ x86-64) và bốn lỗi nhỏ trong phần học bắt chước của mã gốc |
+| `view/exp3-imitation.sh` | Thí nghiệm 3: học bắt chước so với PPO từ đầu |
 | `view/index.html`, `view/server.py` | Trang theo dõi: màn hình game bên trái, bảng và biểu đồ so sánh các mô hình bên phải |
 | `view/common.sh` | Hàm dùng chung: bật màn hình ảo, trang theo dõi, và chạy một lượt huấn luyện |
 | `view/start-all.sh` | Huấn luyện một mô hình, kèm bản game có đồ hoạ và trang theo dõi |

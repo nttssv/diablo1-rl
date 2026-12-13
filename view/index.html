@@ -59,7 +59,7 @@
     <div class="panel">
       <h2>So sánh các mô hình</h2>
       <div class="tablewrap"><table id="tbl"></table></div>
-      <p class="note">Phần thưởng và tỉ lệ qua tầng lấy trung bình 10 lần cập nhật gần nhất. Cột "Đánh giá" là tỉ lệ qua tầng trong các lượt chơi thử riêng gần nhất.</p>
+      <p class="note">Phần thưởng và tỉ lệ thành công lấy trung bình 10 lần cập nhật gần nhất. Cột "Đánh giá" là tỉ lệ thành công trong các lượt chơi thử riêng gần nhất. Cột "Giống bot" chỉ có ở mô hình học bắt chước: tỉ lệ nước đi trùng với bot mẫu.</p>
     </div>
     <div class="panel">
       <div class="head">
@@ -69,7 +69,7 @@
       <svg id="c-ret"></svg>
     </div>
     <div class="panel">
-      <h2>Tỉ lệ qua tầng</h2>
+      <h2>Tỉ lệ thành công</h2>
       <svg id="c-succ"></svg>
     </div>
     <div class="panel">
@@ -146,17 +146,19 @@ async function refresh() {
   $("watch").querySelectorAll("button").forEach(b => b.onclick = () => watch(b.dataset.m));
 
   let rowsHtml = "<tr><th>Mô hình</th><th>Bước đã học</th><th>Bước/giây</th><th>Thời gian</th>" +
-                 "<th>Phần thưởng</th><th>Qua tầng</th><th>Đánh giá</th></tr>";
+                 "<th>Phần thưởng</th><th>Thành công</th><th>Đánh giá</th><th>Giống bot</th></tr>";
   ms.forEach((m, i) => {
     const last = m.rows[m.rows.length - 1];
     const ret = lastMean(m.rows, "rreturn0_mean", 10), suc = lastMean(m.rows, "success_rate", 10);
+    const acc = lastMean(m.rows, "policy_accuracy", 10);
     const ev = m.evals.length ? m.evals.reduce((a, e) => a + e.success, 0) / m.evals.length : null;
     rowsHtml += `<tr><td><span class="sw" style="background:${color(i)}"></span>${esc(m.label)}</td>` +
       `<td>${last ? fmtInt(last.frames) : "–"}</td><td>${last ? fmtInt(last.FPS) : "–"}</td>` +
       `<td>${last ? fmtDur(last.duration) : "–"}</td>` +
       `<td>${ret == null ? "–" : ret.toFixed(1)}</td>` +
       `<td>${suc == null ? "–" : (suc * 100).toFixed(0) + "%"}</td>` +
-      `<td>${ev == null ? "–" : (ev * 100).toFixed(0) + "%"}</td></tr>`;
+      `<td>${ev == null ? "–" : (ev * 100).toFixed(0) + "%"}</td>` +
+      `<td>${acc == null ? "–" : (acc * 100).toFixed(0) + "%"}</td></tr>`;
   });
   $("tbl").innerHTML = rowsHtml;
 

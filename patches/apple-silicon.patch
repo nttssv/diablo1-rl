@@ -11,6 +11,20 @@ index b66839c..1e96cb5 100644
 +._*
 +**/._*
 +ai/models/
+diff --git a/ai/diablo-ai.py b/ai/diablo-ai.py
+index fa9682d..aa07412 100755
+--- a/ai/diablo-ai.py
++++ b/ai/diablo-ai.py
+@@ -2218,7 +2218,8 @@ def prepare_directory_for_run(args, dir_name):
+         # training without creating a snapshot
+         spr.edit(head=dir_name, params_str=params_str)
+ 
+-    if args.best_drop or (not args.no_drop_best and creating_snapshot):
++    # (local change: demos-il and train-il do not define --best-drop)
++    if getattr(args, "best_drop", False) or (not args.no_drop_best and creating_snapshot):
+         model_drop_best(args)
+ 
+     _, run_id = spr.get_run(head=dir_name)
 diff --git a/ai/futex.py b/ai/futex.py
 index 44f161c..b2a49bf 100755
 --- a/ai/futex.py
@@ -28,3 +42,39 @@ index 44f161c..b2a49bf 100755
  FUTEX_WAIT = 0
  FUTEX_WAKE = 1
  INT_MAX = (1<<31)-1
+diff --git a/ai/rl/imitation.py b/ai/rl/imitation.py
+index 7eb60a7..12350dc 100644
+--- a/ai/rl/imitation.py
++++ b/ai/rl/imitation.py
+@@ -660,7 +660,8 @@ class ImitationLearning(object):
+ 
+                 # Per-level average for multi-level keys, scalar for others
+                 for key in log:
+-                    log[key] = np.mean(log[key], axis=0)
++                    # (local change: total_frames is a plain number, which np.mean(axis=0) rejects)
++                    log[key] = np.mean(np.atleast_1d(log[key]), axis=0)
+ 
+                 L = self.acmodel.num_hierarchy_levels
+                 _lvl = lambda v: list(np.atleast_1d(v))
+@@ -675,7 +676,7 @@ class ImitationLearning(object):
+                 hdr = (f"U {status['update']} | F {status['num_frames']:06}"
+                        f" | FPS {fps:04.0f} | D {total_elapsed_time:.0f}")
+                 if L == 1:
+-                    mv = "".join(f" | {lbl} {log[key]:.3f}" for key, lbl in il_metrics)
++                    mv = "".join(f" | {lbl} {float(np.atleast_1d(log[key])[0]):.3f}" for key, lbl in il_metrics)  # (local change: one-element arrays)
+                     self.txt_logger.info(hdr + mv + f" | ∇ {log['grad_norm']:.3f}")
+                 else:
+                     self.txt_logger.info(hdr + f" | ∇ {log['grad_norm']:.3f}")
+@@ -751,8 +752,10 @@ class ImitationLearning(object):
+                 custom_dict = {"duration": total_elapsed_time,
+                                "frames": status["num_frames"],
+                                "success_rate": mean_success_rate,
+-                               "policy_accuracy": log["policy_accuracy"],
+-                               "value_accuracy": log["value_accuracy"]}
++                               # (local change: plain numbers, arrays cannot be saved as JSON)
++                               "success_rate": float(mean_success_rate),
++                               "policy_accuracy": float(np.mean(log["policy_accuracy"])),
++                               "value_accuracy": float(np.mean(log["value_accuracy"]))}
+                 best = {"best": custom_dict}
+                 last = {"last": custom_dict}
+ 

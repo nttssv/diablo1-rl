@@ -230,3 +230,89 @@ Hệ quả cần nhớ khi đọc số liệu:
   gian" giữa hai mô hình vì thế không còn công bằng; so sánh "theo số bước" vẫn dùng được.
 - Trong lúc dọn dẹp, một lệnh xoá nhầm các file tạm của bản game số 0 thuộc lượt A2C. Lượt này vẫn chạy tiếp không
   báo lỗi vì các file đã được mở sẵn, nhưng nhật ký sự kiện của bản game đó từ thời điểm này không còn được ghi.
+
+### Số liệu cuối của thí nghiệm 1 (dừng lúc 17:02, 13/12/2026)
+
+| | PPO | A2C |
+|---|---|---|
+| Bước đã học | 627.200 | 2.001.920 |
+| Thời gian chạy | 135 phút | 176 phút |
+| Phần thưởng TB mỗi ván, đoạn đầu → đoạn cuối | −44,3 → −35,3 | −36,3 → −41,0 |
+| Tỉ lệ qua tầng khi huấn luyện, đoạn cuối | 1,1% | 0,9% |
+| Tỉ lệ qua tầng trong mọi lượt đánh giá | 0,13% (94 lượt) | 0,16% (390 lượt) |
+
+Thêm 1 triệu bước cho A2C và 480.000 bước cho PPO không đổi kết luận: không thuật toán nào học được cách qua tầng.
+Phần thưởng của PPO dao động giữa −34 và −44 qua các đoạn, nên mức −35 ở cuối chưa phải là tiến bộ chắc chắn.
+
+## Thí nghiệm 3: học bắt chước so với PPO từ đầu
+
+Bắt đầu 13/12/2026, 17:10. (Thí nghiệm 2, so sánh hai kiến trúc mạng, chưa chạy.)
+
+### Câu hỏi
+
+Thí nghiệm 1 cho thấy AI gần như không bao giờ tự tìm ra phần thưởng lớn. Nếu cho AI xem một bot viết sẵn chơi và
+bắt chước theo, nó có học được việc tìm đường nhanh hơn tự mò không?
+
+### Nhiệm vụ đổi so với thí nghiệm 1
+
+Bot viết sẵn duy nhất trong mã gốc (`FindRandomGoal_Bot`) chỉ biết tìm đường, không biết đánh quái. Vì vậy cả hai
+mô hình của thí nghiệm này chơi nhiệm vụ đơn giản hơn: `Diablo-FindRandomGoal-v0`, tầng 1, **không có quái**, mục tiêu
+là tìm tới một ô đích được đánh dấu ở vị trí ngẫu nhiên. Đây cũng là bước đầu trong chuỗi huấn luyện của tác giả gốc
+(tìm đích → tìm cầu thang → dọn tầng → dọn mọi tầng). Kết quả của thí nghiệm này không so trực tiếp được với thí nghiệm 1.
+
+### Cách làm
+
+| | `exp3-il` (bắt chước) | `exp3-ppo` (đối chứng) |
+|---|---|---|
+| Cách học | Xem 5.000 ván bot chơi, học chọn đúng nước đi của bot (học có giám sát, giai đoạn 1 của `train-il`) | PPO tự chơi, học từ phần thưởng |
+| Mạng | cnn3, 128 chiều, LSTM, chuỗi 32 bước | giống hệt |
+| Mỗi lần cập nhật | 8 ván mẫu (khoảng 2.200 bước) | 2.560 bước, 4 lượt |
+| Tốc độ học | 0,001 | 0,001 |
+| Luồng CPU | 5 | 4 |
+
+Cách đo chung: tỉ lệ ván mà mô hình **tự chơi** tới được đích (32 ván kiểm tra sau mỗi 10 lần cập nhật với mô hình
+bắt chước; 8 ván đánh giá với PPO). Với mô hình bắt chước còn có "tỉ lệ giống bot": phần trăm nước đi trùng với bot.
+
+### Dự đoán (ghi trước khi có kết quả)
+
+1. Mô hình bắt chước sẽ đạt tỉ lệ tới đích cao hơn PPO ở cùng thời gian chạy.
+2. Tỉ lệ giống bot sẽ tăng nhanh lúc đầu rồi chậm lại; tỉ lệ tới đích sẽ tăng trễ hơn, vì một nước sai giữa ván có
+   thể làm hỏng cả ván dù phần lớn nước đi đúng.
+3. PPO từ đầu sẽ khá hơn thí nghiệm 1 vì nhiệm vụ không có quái, nhưng vẫn thấp.
+
+### Sửa lỗi mã gốc
+
+Phần học bắt chước của mã gốc không chạy được nguyên trạng. Bốn chỗ đã sửa (có trong `patches/apple-silicon.patch`):
+
+| Chỗ | Lỗi | Sửa |
+|---|---|---|
+| `diablo-ai.py`, `prepare_directory_for_run` | `demos-il` và `train-il` không khai báo tuỳ chọn `--best-drop` nên báo lỗi thiếu thuộc tính | Dùng `getattr` với giá trị mặc định |
+| `rl/imitation.py`, `train` | Lấy trung bình theo trục 0 trên một con số đơn | Bọc bằng `np.atleast_1d` |
+| `rl/imitation.py`, `train` | In mảng một phần tử bằng định dạng số thực | Đổi sang số thực trước khi in |
+| `rl/imitation.py`, `train` | Ghi mảng numpy vào sổ đăng ký mô hình dạng JSON | Đổi sang số thực |
+
+Lỗi thứ tư làm hỏng file sổ đăng ký `models/.metadata.json` giữa chừng khi ghi. Đã khôi phục từ bản sao tự động
+`.metadata.json.bkp` và kiểm tra lại: sổ đọc được, đủ các mô hình cũ.
+
+Chạy thử trước khi chạy thật (32 ván mẫu): bot ghi khoảng 3.600 bước/giây, mỗi ván khoảng 270 bước; huấn luyện bắt
+chước đạt khoảng 440 bước/giây và tỉ lệ giống bot tăng từ 37% lên 46% sau 60.000 bước.
+
+### Sự cố khi khởi động: thiếu bộ nhớ lần nữa
+
+Lượt bắt chước bị hệ thống dừng hai lần ngay ở lần cập nhật đầu (với 64 rồi 32 ván mỗi lần cập nhật). Mỗi lần cập
+nhật của `train-il` đưa toàn bộ các ván trong lô qua mạng cùng lúc: 32 ván là khoảng 8.600 bước, gấp hơn ba lần lô
+2.560 bước của PPO, và phần tính đạo hàm cần vài GB. Lần chạy thử trước đó qua được vì khi ấy không có mô hình nào
+khác đang chạy. Đã giảm xuống 8 ván mỗi lần cập nhật (khoảng 2.200 bước, gần bằng lô của PPO) và kiểm tra sau mỗi 10
+lần cập nhật. Lượt bắt chước chạy thật từ 17:37; tiến trình chính dùng khoảng 2,2–2,8 GB.
+
+### Số liệu đầu (17:50, sau 13 phút bắt chước và 33 phút PPO)
+
+| | Bắt chước | PPO từ đầu |
+|---|---|---|
+| Bước đã học | 90.797 | khoảng 250.000 |
+| Tốc độ | khoảng 120–150 bước/giây | khoảng 125 bước/giây |
+| Giống bot trên ván mẫu đang học | 40% → 62% | – |
+| Giống bot trên ván kiểm tra chưa từng thấy | 44% → 53% → 55% | – |
+| Tự chơi tới đích | 0% (3 lần kiểm tra, 32 ván mỗi lần) | 0% khi huấn luyện và đánh giá |
+
+Chưa mô hình nào tới được đích. Tỉ lệ giống bot tăng đúng như dự đoán 2; còn quá sớm để nói về dự đoán 1 và 3.

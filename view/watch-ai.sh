@@ -9,11 +9,13 @@ while true; do
   MODEL=$(cat /tmp/viewer-model 2>/dev/null)
   LINE=$(grep "^$MODEL|" /tmp/dashboard-models 2>/dev/null | head -1)
   ARCH=$(echo "$LINE" | cut -d'|' -f3); EMB=$(echo "$LINE" | cut -d'|' -f4)
+  OPTS=$(echo "$LINE" | cut -d'|' -f5)    # game options and task; the default is experiment 1's
+  [ -z "$OPTS" ] && OPTS="--no-butcher --no-spells --env Diablo-ClearAllLevels-v17"
   if [ -z "$LINE" ] || [ ! -f "models/active/$MODEL/status.pt" ]; then sleep 5; continue; fi
   # own process group, so the player, its workers and its game can all be stopped together
-  setsid ./diablo-ai.py play-ai --gui --real-time --enable-animation --no-butcher --no-spells \
+  setsid ./diablo-ai.py play-ai --gui --real-time --enable-animation $OPTS \
      --dungeon-level $LEVEL --cpu --cnn-arch $ARCH --embedding-dim $EMB \
-     --env Diablo-ClearAllLevels-v17 --model $MODEL --episodes 1000 > /tmp/playai.log 2>&1 &
+     --model $MODEL --episodes 1000 > /tmp/playai.log 2>&1 &
   PID=$!
   echo $PID > /tmp/viewer-pid
   # In graphics mode the game opens on its main menu: press Enter until the dungeon loads

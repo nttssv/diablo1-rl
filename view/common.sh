@@ -17,10 +17,12 @@ start_viewer() {   # start_viewer LEVEL
 }
 
 # train NAME THREADS extra-args...   (continues from the last save if there is one)
+# TRAIN_OPTS: game options and task; the default is experiment 1's.
 train() {
   local name=$1 threads=$2; shift 2
   local cont=""; [ -f models/active/$name/status.pt ] && cont="--continue"
-  OMP_NUM_THREADS=$threads nohup ./diablo-ai.py train-ai --no-butcher --no-spells \
-     --env Diablo-ClearAllLevels-v17 --cpu --log-interval 1 --save-interval 2 \
+  local opts=${TRAIN_OPTS:---no-butcher --no-spells --env Diablo-ClearAllLevels-v17}
+  OMP_NUM_THREADS=$threads nohup ./diablo-ai.py train-ai $opts \
+     --cpu --log-interval 1 --save-interval 2 \
      --model $name $cont "$@" > /logs/train-$name.log 2>&1 &
 }

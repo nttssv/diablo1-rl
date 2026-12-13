@@ -11,11 +11,16 @@ from urllib.parse import urlparse, parse_qs
 
 AI_DIR = "/root/devel/DevilutionX-AI/ai"
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODELS_FILE = "/tmp/dashboard-models"    # one model per line: name|label|arch|embedding
+MODELS_FILE = "/tmp/dashboard-models"    # one model per line: name|label|arch|embedding|game options
 VIEWER_MODEL = "/tmp/viewer-model"       # model currently shown on the virtual screen
 VIEWER_PID = "/tmp/viewer-pid"
 KEEP = ["update", "frames", "FPS", "duration", "rreturn0_mean", "success_rate",
-        "num_episodes", "num_frames_mean", "entropy_lvl0", "value_loss_lvl0"]
+        "num_episodes", "num_frames_mean", "entropy_lvl0", "value_loss_lvl0",
+        "policy_accuracy"]
+# An imitation-learning log has other column names: show its validation results
+# (the model playing on its own) in the same charts as a reinforcement-learning run.
+IL_ALIASES = {"rreturn0_mean": "validation_return", "success_rate": "validation_success_rate",
+              "entropy_lvl0": "entropy", "policy_accuracy": "validation_policy_accuracy"}
 
 
 def read(path):
@@ -50,9 +55,10 @@ def training_rows(model):
                     continue
                 d = dict(zip(header, rec))
                 row = {}
+                il = "validation_success_rate" in d
                 for k in KEEP:
                     try:
-                        row[k] = float(d[k])
+                        row[k] = float(d[IL_ALIASES.get(k, k) if il else k])
                     except (KeyError, ValueError):
                         row[k] = None
                 rows.append(row)
@@ -67,7 +73,7 @@ def eval_results(model, n=5):
     try:
         with open(f"/logs/train-{model}.log", errors="replace") as f:
             for line in f:
-                if line.startswith("Evaluation:"):
+                if line.startswith(("Evaluation:", "Validation:")):
                     try:
                         r = float(line.split("| R")[1].split("|")[0])
                         s = float(line.split("| S")[1].split("|")[0])
