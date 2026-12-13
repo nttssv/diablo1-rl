@@ -103,7 +103,7 @@ Lượt đánh giá gần nhất (16 ván): tỉ lệ qua tầng 6,2%, phần th
 
 ### Kết thúc lượt `live1`
 
-`live1` được dừng ở khoảng 69.000 bước sau 17 phút (khoảng 76 bước/giây) để nhường máy cho thí nghiệm. Bản lưu vẫn
+`live1` được dừng ở 84.480 bước sau 21 phút (trung bình khoảng 66 bước/giây) để nhường máy cho thí nghiệm. Bản lưu vẫn
 còn và có thể chạy tiếp bằng `start-all.sh live1`. Ở những lần cập nhật cuối, tỉ lệ qua tầng trong huấn luyện nhích
 lên khoảng 6%, nhưng mỗi lần chỉ tính trên vài ván nên chưa có ý nghĩa.
 
