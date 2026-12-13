@@ -5,35 +5,43 @@
 <title>Diablo RL — theo dõi huấn luyện</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { --bg:#14161a; --panel:#1d2026; --line:#2c313a; --text:#e6e8ec; --muted:#98a1b0; --accent:#e0a040; --good:#5fbf7a; --bad:#e06060; }
+  :root { --bg:#14161a; --panel:#1d2026; --line:#2c313a; --text:#e6e8ec; --muted:#98a1b0;
+          --s0:#56B4E9; --s1:#E69F00; --s2:#3DC9A0; --s3:#E58CC0; --good:#5fbf7a; --bad:#e06060; }
   @media (prefers-color-scheme: light) {
-    :root { --bg:#f4f5f7; --panel:#ffffff; --line:#d9dde3; --text:#1b1f26; --muted:#5d6675; --accent:#b06a00; --good:#1f8a45; --bad:#c03030; }
+    :root { --bg:#f4f5f7; --panel:#ffffff; --line:#d9dde3; --text:#1b1f26; --muted:#5d6675;
+            --s0:#0072B2; --s1:#C56A00; --s2:#00795C; --s3:#B0468A; --good:#1f8a45; --bad:#c03030; }
   }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; }
   header { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; }
   header h1 { font-size:16px; margin:0; }
   header span { color:var(--muted); }
-  main { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr); gap:12px; padding:12px; }
+  main { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(340px,1fr); gap:12px; padding:12px; }
   @media (max-width: 1000px) { main { grid-template-columns:1fr; } }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; min-width:0; }
   .panel h2 { font-size:12px; margin:0 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; font-weight:600; }
   .game { padding:0; overflow:hidden; }
   .game iframe { display:block; width:100%; aspect-ratio:4/3; border:0; background:#000; }
-  .game p { margin:0; padding:8px 12px; color:var(--muted); }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 12px; }
+  .bar span { color:var(--muted); }
+  button { font:inherit; color:var(--text); background:transparent; border:1px solid var(--line); border-radius:6px; padding:4px 10px; cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  button.on { border-color:var(--text); font-weight:600; }
   .side { display:flex; flex-direction:column; gap:12px; min-width:0; }
-  .tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-  .tile { border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0; }
-  .tile b { display:block; font-size:19px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-  .tile small { color:var(--muted); }
-  svg { width:100%; height:130px; display:block; }
+  .tablewrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { text-align:right; padding:5px 6px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  th:first-child, td:first-child { text-align:left; }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:baseline; }
+  svg { width:100%; height:150px; display:block; }
   .axis { stroke:var(--line); stroke-width:1; }
-  .series { fill:none; stroke:var(--accent); stroke-width:2; }
-  .lbl { fill:var(--muted); font-size:10px; }
-  pre { margin:0; font:12px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:230px; overflow:auto; }
-  .note { color:var(--muted); margin:6px 0 0; }
-  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--bad); margin-right:6px; }
-  .dot.on { background:var(--good); }
+  .series { fill:none; stroke-width:2; vector-effect:non-scaling-stroke; }
+  .lbl { fill:var(--muted); font-size:11px; }
+  .head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+  .head h2 { margin:0; }
+  pre { margin:0; font:12px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:210px; overflow:auto; }
+  .note { color:var(--muted); margin:8px 0 0; }
 </style>
 </head>
 <body>
@@ -44,28 +52,25 @@
 <main>
   <section class="panel game">
     <iframe id="vnc" title="Màn hình game"></iframe>
-    <p>Nhân vật do AI điều khiển, dùng bản mô hình lưu gần nhất. Màn hình tự khởi động lại vài phút một lần để nạp bản mới.</p>
+    <div class="bar"><span>Đang chơi trên màn hình:</span><span id="watch"></span></div>
+    <p class="note" style="padding:0 12px 10px;margin:0">Nhân vật dùng bản lưu gần nhất của mô hình được chọn. Đổi mô hình mất khoảng 30 giây để game khởi động lại.</p>
   </section>
   <section class="side">
     <div class="panel">
-      <h2>Tiến độ huấn luyện</h2>
-      <div class="tiles">
-        <div class="tile"><b id="t-frames">–</b><small>bước đã học</small></div>
-        <div class="tile"><b id="t-fps">–</b><small>bước / giây</small></div>
-        <div class="tile"><b id="t-dur">–</b><small>thời gian chạy</small></div>
-        <div class="tile"><b id="t-ret">–</b><small>phần thưởng TB mỗi ván</small></div>
-        <div class="tile"><b id="t-succ">–</b><small>tỉ lệ qua tầng</small></div>
-        <div class="tile"><b id="t-len">–</b><small>bước TB mỗi ván</small></div>
+      <h2>So sánh các mô hình</h2>
+      <div class="tablewrap"><table id="tbl"></table></div>
+      <p class="note">Phần thưởng và tỉ lệ qua tầng lấy trung bình 10 lần cập nhật gần nhất. Cột "Đánh giá" là tỉ lệ qua tầng trong các lượt chơi thử riêng gần nhất.</p>
+    </div>
+    <div class="panel">
+      <div class="head">
+        <h2>Phần thưởng trung bình mỗi ván</h2>
+        <span><button id="x-frames" class="on">theo số bước</button> <button id="x-time">theo thời gian</button></span>
       </div>
-      <p class="note" id="status"></p>
+      <svg id="c-ret"></svg>
     </div>
     <div class="panel">
-      <h2>Phần thưởng trung bình mỗi ván (theo số bước đã học)</h2>
-      <svg id="c-ret" viewBox="0 0 400 130" preserveAspectRatio="none"></svg>
-    </div>
-    <div class="panel">
-      <h2>Tỉ lệ qua tầng (theo số bước đã học)</h2>
-      <svg id="c-succ" viewBox="0 0 400 130" preserveAspectRatio="none"></svg>
+      <h2>Tỉ lệ qua tầng</h2>
+      <svg id="c-succ"></svg>
     </div>
     <div class="panel">
       <h2>AI đang làm gì (ván đang hiển thị)</h2>
@@ -79,57 +84,95 @@ document.getElementById("vnc").src =
   `http://${host}:6080/vnc.html?autoconnect=1&resize=scale&view_only=1&reconnect=1&reconnect_delay=2000`;
 
 const $ = id => document.getElementById(id);
+const color = i => `var(--s${i % 4})`;
 const fmtInt = n => n == null ? "–" : Math.round(n).toLocaleString("vi-VN");
 const fmtDur = s => { if (s == null) return "–"; s = Math.round(s);
   const h = Math.floor(s/3600), m = Math.floor(s%3600/60);
-  return h ? `${h} giờ ${m} phút` : `${m} phút ${s%60} giây`; };
+  return h ? `${h} giờ ${m} phút` : m >= 10 ? `${m} phút` : `${m} phút ${s%60} giây`; };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let xKey = "frames";
 
-function chart(svg, xs, ys, fmt) {
-  const W = 400, H = 130, L = 38, R = 6, T = 8, B = 18;
-  const pts = xs.map((x,i) => [x, ys[i]]).filter(p => p[1] != null && isFinite(p[1]));
-  if (pts.length < 2) { svg.innerHTML = `<text class="lbl" x="${W/2}" y="${H/2}" text-anchor="middle">chưa đủ dữ liệu</text>`; return; }
-  const x0 = pts[0][0], x1 = pts[pts.length-1][0];
-  let y0 = Math.min(...pts.map(p=>p[1])), y1 = Math.max(...pts.map(p=>p[1]));
+// running mean over the last k points, to make noisy per-update values readable
+function smooth(vals, k) {
+  return vals.map((_, i) => {
+    const w = vals.slice(Math.max(0, i - k + 1), i + 1).filter(v => v != null && isFinite(v));
+    return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null;
+  });
+}
+const lastMean = (rows, key, k) => {
+  const w = rows.slice(-k).map(r => r[key]).filter(v => v != null && isFinite(v));
+  return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null;
+};
+
+function chart(svg, series, fmtY) {
+  const W = Math.max(200, svg.clientWidth || 400), H = 150, L = 40, R = 6, T = 8, B = 18;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const all = series.flatMap(s => s.pts);
+  if (all.length < 2) { svg.innerHTML = `<text class="lbl" x="${W/2}" y="${H/2}" text-anchor="middle">chưa đủ dữ liệu</text>`; return; }
+  const x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0]));
+  let y0 = Math.min(...all.map(p => p[1])), y1 = Math.max(...all.map(p => p[1]));
   if (y0 === y1) { y0 -= 1; y1 += 1; }
   const sx = x => L + (x - x0) / (x1 - x0 || 1) * (W - L - R);
   const sy = y => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
-  const d = pts.map((p,i) => (i ? "L" : "M") + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1)).join(" ");
-  svg.innerHTML =
-    `<line class="axis" x1="${L}" y1="${T}" x2="${L}" y2="${H-B}"/>` +
+  const fmtX = xKey === "frames" ? v => fmtInt(v) + " bước" : v => fmtDur(v);
+  let out = `<line class="axis" x1="${L}" y1="${T}" x2="${L}" y2="${H-B}"/>` +
     `<line class="axis" x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}"/>` +
-    `<text class="lbl" x="${L-4}" y="${T+8}" text-anchor="end">${fmt(y1)}</text>` +
-    `<text class="lbl" x="${L-4}" y="${H-B}" text-anchor="end">${fmt(y0)}</text>` +
-    `<text class="lbl" x="${L}" y="${H-4}">${fmtInt(x0)}</text>` +
-    `<text class="lbl" x="${W-R}" y="${H-4}" text-anchor="end">${fmtInt(x1)} bước</text>` +
-    `<path class="series" d="${d}"/>`;
+    `<text class="lbl" x="${L-4}" y="${T+8}" text-anchor="end">${fmtY(y1)}</text>` +
+    `<text class="lbl" x="${L-4}" y="${H-B}" text-anchor="end">${fmtY(y0)}</text>` +
+    `<text class="lbl" x="${W-R}" y="${H-4}" text-anchor="end">${fmtX(x1)}</text>`;
+  for (const s of series) {
+    if (s.pts.length < 2) continue;
+    const d = s.pts.map((p, i) => (i ? "L" : "M") + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1)).join(" ");
+    out += `<path class="series" style="stroke:${s.color}" d="${d}"/>`;
+  }
+  svg.innerHTML = out;
+}
+
+async function watch(name) {
+  await fetch("/api/watch?model=" + encodeURIComponent(name));
+  refresh();
 }
 
 async function refresh() {
-  try {
-    const s = await (await fetch("/api/status", {cache: "no-store"})).json();
-    const rows = s.rows, last = rows[rows.length - 1];
-    $("hdr").textContent = s.model ? `Mô hình: ${s.model}` : "Chưa có mô hình nào đang huấn luyện";
-    if (last) {
-      $("t-frames").textContent = fmtInt(last.frames);
-      $("t-fps").textContent = fmtInt(last.FPS);
-      $("t-dur").textContent = fmtDur(last.duration);
-      $("t-ret").textContent = last.rreturn0_mean == null ? "–" : last.rreturn0_mean.toFixed(1);
-      $("t-succ").textContent = last.success_rate == null ? "–" : (last.success_rate * 100).toFixed(0) + "%";
-      $("t-len").textContent = fmtInt(last.num_frames_mean);
-    }
-    const ck = s.checkpoint_time ? Math.round((s.now - s.checkpoint_time) / 60) : null;
-    $("status").innerHTML = `<span class="dot ${last ? "on" : ""}"></span>` +
-      (last ? `Lần cập nhật thứ ${fmtInt(last.update)}. ` : "Đang chờ lần cập nhật đầu tiên. ") +
-      (ck == null ? "Chưa lưu bản mô hình nào." : `Bản mô hình gần nhất lưu ${ck} phút trước.`);
-    const xs = rows.map(r => r.frames);
-    chart($("c-ret"), xs, rows.map(r => r.rreturn0_mean), v => v.toFixed(0));
-    chart($("c-succ"), xs, rows.map(r => r.success_rate == null ? null : r.success_rate * 100), v => v.toFixed(0) + "%");
-    $("events").textContent = s.events.length ? s.events.join("\n") : "Chưa có ván nào đang hiển thị.";
-  } catch (e) {
-    $("hdr").textContent = "Mất kết nối tới máy chủ trạng thái";
-  }
+  let s;
+  try { s = await (await fetch("/api/status", {cache: "no-store"})).json(); }
+  catch (e) { $("hdr").textContent = "Mất kết nối tới máy chủ trạng thái"; return; }
+  const ms = s.models;
+  $("hdr").textContent = ms.length ? `${ms.length} mô hình đang theo dõi` : "Chưa có mô hình nào";
+
+  $("watch").innerHTML = ms.map((m, i) =>
+    `<button class="${m.name === s.viewer_model ? "on" : ""}" data-m="${esc(m.name)}">` +
+    `<span class="sw" style="background:${color(i)}"></span>${esc(m.label)}</button>`).join(" ");
+  $("watch").querySelectorAll("button").forEach(b => b.onclick = () => watch(b.dataset.m));
+
+  let rowsHtml = "<tr><th>Mô hình</th><th>Bước đã học</th><th>Bước/giây</th><th>Thời gian</th>" +
+                 "<th>Phần thưởng</th><th>Qua tầng</th><th>Đánh giá</th></tr>";
+  ms.forEach((m, i) => {
+    const last = m.rows[m.rows.length - 1];
+    const ret = lastMean(m.rows, "rreturn0_mean", 10), suc = lastMean(m.rows, "success_rate", 10);
+    const ev = m.evals.length ? m.evals.reduce((a, e) => a + e.success, 0) / m.evals.length : null;
+    rowsHtml += `<tr><td><span class="sw" style="background:${color(i)}"></span>${esc(m.label)}</td>` +
+      `<td>${last ? fmtInt(last.frames) : "–"}</td><td>${last ? fmtInt(last.FPS) : "–"}</td>` +
+      `<td>${last ? fmtDur(last.duration) : "–"}</td>` +
+      `<td>${ret == null ? "–" : ret.toFixed(1)}</td>` +
+      `<td>${suc == null ? "–" : (suc * 100).toFixed(0) + "%"}</td>` +
+      `<td>${ev == null ? "–" : (ev * 100).toFixed(0) + "%"}</td></tr>`;
+  });
+  $("tbl").innerHTML = rowsHtml;
+
+  const mk = (key, scale) => ms.map((m, i) => {
+    const ys = smooth(m.rows.map(r => r[key] == null ? null : r[key] * scale), 5);
+    return { color: color(i),
+             pts: m.rows.map((r, j) => [r[xKey], ys[j]]).filter(p => p[0] != null && p[1] != null) };
+  });
+  chart($("c-ret"), mk("rreturn0_mean", 1), v => v.toFixed(0));
+  chart($("c-succ"), mk("success_rate", 100), v => v.toFixed(0) + "%");
+  $("events").textContent = s.events.length ? s.events.join("\n") : "Chưa có ván nào đang hiển thị.";
 }
-refresh(); setInterval(refresh, 3000);
+
+$("x-frames").onclick = () => { xKey = "frames"; $("x-frames").className = "on"; $("x-time").className = ""; refresh(); };
+$("x-time").onclick = () => { xKey = "duration"; $("x-time").className = "on"; $("x-frames").className = ""; refresh(); };
+refresh(); setInterval(refresh, 4000);
 </script>
 </body>
 </html>

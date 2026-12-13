@@ -98,3 +98,65 @@ Lượt đánh giá gần nhất (16 ván): tỉ lệ qua tầng 6,2%, phần th
 2. Thử đường tác giả đã đi: tạo ván mẫu bằng bot (`demos-il`), học bắt chước (`train-il`), rồi mới chạy PPO.
 3. Tải mô hình huấn luyện sẵn của tác giả để có mốc so sánh (lần tải đầu chưa xong).
 4. Cân nhắc mua Diablo để có `DIABDAT.MPQ` và đủ 16 tầng.
+
+## 13/12/2026 — Thí nghiệm 1: PPO so với A2C
+
+### Kết thúc lượt `live1`
+
+`live1` được dừng ở khoảng 69.000 bước sau 17 phút (khoảng 76 bước/giây) để nhường máy cho thí nghiệm. Bản lưu vẫn
+còn và có thể chạy tiếp bằng `start-all.sh live1`. Ở những lần cập nhật cuối, tỉ lệ qua tầng trong huấn luyện nhích
+lên khoảng 6%, nhưng mỗi lần chỉ tính trên vài ván nên chưa có ý nghĩa.
+
+### Câu hỏi
+
+PPO thêm được gì so với A2C, thuật toán nền mà nó cải tiến?
+
+### Hai thuật toán khác nhau ở đâu
+
+| | A2C | PPO |
+|---|---|---|
+| Dùng mỗi lô kinh nghiệm | Một lần | 4 lượt |
+| Giới hạn mức thay đổi chính sách | Không | Kẹp tỉ lệ xác suất mới/cũ trong ±20% |
+| Bộ tối ưu (theo mã của dự án gốc) | RMSprop | Adam |
+
+Vì bộ tối ưu cũng khác, đây là so sánh hai thuật toán trọn gói; nó chưa tách riêng được tác dụng của việc dùng lại
+dữ liệu hay của phép kẹp.
+
+### Dự đoán trước khi chạy
+
+- Tính theo số bước, PPO học được nhiều hơn từ cùng lượng kinh nghiệm.
+- Tính theo thời gian thật, A2C chạy được nhiều bước hơn mỗi giây vì mỗi lô chỉ tính một lần. Trên máy này, nơi
+  việc tính mạng nơ-ron là chỗ nghẽn, lợi thế đó có thể bù lại phần nào.
+- Đường của A2C giật hơn.
+
+### Cấu hình
+
+Giống nhau ở cả hai: tầng 1, mạng `cnn3` embedding 128 có LSTM, 8 bản game, 320 bước mỗi bản game cho mỗi lần cập
+nhật (2.560 bước), recurrence 32, tốc độ học 0,001, seed 0, 4 luồng CPU cho mỗi mô hình, đánh giá 8 ván trên 4 bản
+game riêng. Riêng PPO: batch 2.560, 4 epoch. Lệnh đầy đủ ở `view/exp1-ppo-vs-a2c.sh`.
+
+Trang theo dõi được viết lại để vẽ nhiều mô hình trên cùng biểu đồ, xem theo số bước hoặc theo thời gian, và chọn
+mô hình nào chơi trên màn hình game.
+
+### Số liệu đầu tiên (khoảng 1,5 phút sau khi bắt đầu)
+
+| Mô hình | Lần cập nhật | Bước đã học | Bước/giây | Phần thưởng TB mỗi ván |
+|---|---|---|---|---|
+| PPO | 2 | 5.120 | 61 | −51,5 |
+| A2C | 4 | 10.240 | 121 | khoảng −45 |
+
+Mới xác nhận được một điều: A2C chạy nhanh gấp đôi PPO tính theo bước/giây, đúng như dự đoán. Chưa có gì để nói về
+chất lượng học.
+
+### Phát hiện về bộ nhớ
+
+- Một lượt huấn luyện với cấu hình mặc định chiếm khoảng 5 GB trong 7,6 GB cấp cho Docker, vì phần đánh giá mặc
+  định mở 64 bản game riêng. Thí nghiệm này giảm xuống 4 bản mỗi mô hình.
+- Mỗi tiến trình huấn luyện chính vẫn dùng khoảng 2,4 GB. Với hai mô hình, Docker còn trống khoảng 1,5 GB, nên
+  muốn chạy ba mô hình cùng lúc phải tăng bộ nhớ cấp cho Docker.
+
+### Cần xem lại sau
+
+Kết quả chỉ có ý nghĩa sau vài trăm nghìn bước. Khi đó ghi lại: phần thưởng và tỉ lệ qua tầng của mỗi mô hình tại
+cùng số bước và tại cùng thời điểm, và mô hình nào có đường ổn định hơn. Một lần chạy mỗi thuật toán là quá ít để
+kết luận chắc chắn; kết quả RL thay đổi nhiều theo seed.

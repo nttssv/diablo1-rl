@@ -19,9 +19,11 @@ nên cho AI chơi không vi phạm điều khoản nào và không ảnh hưởn
 | `docker/Dockerfile.arm64` | Bản Linux arm64 chỉ dùng CPU (bản gốc cần GPU NVIDIA) |
 | `docker/Dockerfile.view` | Thêm màn hình ảo và noVNC để xem đồ hoạ game trên trình duyệt |
 | `patches/apple-silicon.patch` | Sửa `ai/futex.py` để chạy trên chip ARM (mã gốc chỉ hỗ trợ x86-64) |
-| `view/index.html`, `view/server.py` | Trang theo dõi: màn hình game bên trái, số liệu huấn luyện bên phải |
-| `view/start-all.sh` | Chạy huấn luyện, bản game có đồ hoạ và trang theo dõi bên trong container |
-| `view/watch-ai.sh` | Cho bản mô hình mới nhất chơi trên màn hình, 5 phút nạp lại một lần |
+| `view/index.html`, `view/server.py` | Trang theo dõi: màn hình game bên trái, bảng và biểu đồ so sánh các mô hình bên phải |
+| `view/common.sh` | Hàm dùng chung: bật màn hình ảo, trang theo dõi, và chạy một lượt huấn luyện |
+| `view/start-all.sh` | Huấn luyện một mô hình, kèm bản game có đồ hoạ và trang theo dõi |
+| `view/exp1-ppo-vs-a2c.sh` | Thí nghiệm 1: huấn luyện PPO và A2C song song để so sánh |
+| `view/watch-ai.sh` | Cho mô hình được chọn chơi trên màn hình, 5 phút nạp lại bản lưu mới một lần |
 
 ## Cách chạy
 
@@ -35,6 +37,7 @@ Sau đó mở <http://localhost:6006>. Màn hình game hiện ra sau khi mô hì
 
 - Dừng: `docker stop dx`
 - Chạy tiếp từ bản đã lưu: `docker start dx && docker exec dx /view/start-all.sh live1 1 16`
+- Chạy thí nghiệm PPO so với A2C: `docker exec dx /view/exp1-ppo-vs-a2c.sh`
 - Chỉ xem màn hình game: <http://localhost:6080/vnc.html?autoconnect=1&resize=scale>
 
 `setup.sh` ghi lại các bước đã chạy tay trong lần cài đầu tiên; bản thân script chưa được chạy thử trọn vẹn từ đầu.

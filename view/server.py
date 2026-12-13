@@ -1,24 +1,37 @@
 #!/usr/bin/env python3
 """Tiny status server for the training dashboard (standard library only).
 
-Serves index.html and /api/status, which reports the training log of one model
-and the latest lines from the game instance shown on the virtual screen.
+Serves index.html, /api/status (training logs of every model in the current
+experiment plus the latest lines of the game shown on the virtual screen) and
+/api/watch?model=NAME (choose which model plays on the virtual screen).
 """
-import csv, glob, json, os, time
+import csv, glob, json, os, signal, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
 
 AI_DIR = "/root/devel/DevilutionX-AI/ai"
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODEL_FILE = "/tmp/dashboard-model"      # name of the model being trained
+MODELS_FILE = "/tmp/dashboard-models"    # one model per line: name|label|arch|embedding
+VIEWER_MODEL = "/tmp/viewer-model"       # model currently shown on the virtual screen
+VIEWER_PID = "/tmp/viewer-pid"
 KEEP = ["update", "frames", "FPS", "duration", "rreturn0_mean", "success_rate",
         "num_episodes", "num_frames_mean", "entropy_lvl0", "value_loss_lvl0"]
 
 
-def model_name():
+def read(path):
     try:
-        return open(MODEL_FILE).read().strip()
+        return open(path).read().strip()
     except OSError:
         return ""
+
+
+def models():
+    out = []
+    for line in read(MODELS_FILE).splitlines():
+        parts = line.split("|")
+        if len(parts) >= 2:
+            out.append({"name": parts[0], "label": parts[1]})
+    return out
 
 
 def training_rows(model):
@@ -48,24 +61,38 @@ def training_rows(model):
     return rows
 
 
-def viewer_events(n=14):
+def eval_results(model, n=5):
+    """Last evaluation results from the training log: (reward, success rate)."""
+    out = []
     try:
-        pid = open("/tmp/viewer-pid").read().strip()
+        with open(f"/logs/train-{model}.log", errors="replace") as f:
+            for line in f:
+                if line.startswith("Evaluation:"):
+                    try:
+                        r = float(line.split("| R")[1].split("|")[0])
+                        s = float(line.split("| S")[1].split("|")[0])
+                        out.append({"reward": r, "success": s})
+                    except (IndexError, ValueError):
+                        pass
     except OSError:
-        return [], None
-    logs = glob.glob(f"/tmp/diablo-run-0-{pid}-*/env.log")
+        pass
+    return out[-n:]
+
+
+def viewer_events(n=14):
+    pid = read(VIEWER_PID)
+    logs = glob.glob(f"/tmp/diablo-run-0-{pid}-*/env.log") if pid else []
     if not logs:
-        return [], None
+        return []
     path = max(logs, key=os.path.getmtime)
     try:
         with open(path, "rb") as f:
             f.seek(0, 2)
             size = f.tell()
             f.seek(max(0, size - 6000))
-            lines = f.read().decode("utf-8", "replace").splitlines()
+            return f.read().decode("utf-8", "replace").splitlines()[-n:]
     except OSError:
-        return [], None
-    return lines[-n:], os.path.getmtime(path)
+        return []
 
 
 def checkpoint_time(model):
@@ -88,19 +115,30 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path.startswith("/api/status"):
-            model = model_name()
-            events, ev_time = viewer_events()
-            body = json.dumps({
-                "model": model,
-                "now": time.time(),
-                "rows": training_rows(model),
-                "checkpoint_time": checkpoint_time(model),
-                "events": events,
-                "events_time": ev_time,
-            }).encode()
+        url = urlparse(self.path)
+        if url.path == "/api/status":
+            ms = models()
+            for m in ms:
+                m["rows"] = training_rows(m["name"])
+                m["evals"] = eval_results(m["name"])
+                m["checkpoint_time"] = checkpoint_time(m["name"])
+            body = json.dumps({"now": time.time(), "models": ms,
+                               "viewer_model": read(VIEWER_MODEL),
+                               "events": viewer_events()}).encode()
             self.send(200, body, "application/json")
-        elif self.path in ("/", "/index.html"):
+        elif url.path == "/api/watch":
+            name = parse_qs(url.query).get("model", [""])[0]
+            if name not in [m["name"] for m in models()]:
+                self.send(400, b"unknown model", "text/plain")
+                return
+            with open(VIEWER_MODEL, "w") as f:
+                f.write(name)
+            try:        # stop the current on-screen game; watch-ai.sh starts the new one
+                os.kill(int(read(VIEWER_PID)), signal.SIGTERM)
+            except (ValueError, OSError):
+                pass
+            self.send(200, b"ok", "text/plain")
+        elif url.path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
                 self.send(200, f.read(), "text/html; charset=utf-8")
         else:
