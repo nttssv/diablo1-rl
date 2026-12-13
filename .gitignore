@@ -6,3 +6,5 @@ logs/
 # macOS metadata
 ._*
 .DS_Store
+# pretrained models downloaded from the upstream author
+pretrained/

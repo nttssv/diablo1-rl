@@ -134,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
             with open(VIEWER_MODEL, "w") as f:
                 f.write(name)
             try:        # stop the current on-screen game; watch-ai.sh starts the new one
-                os.kill(int(read(VIEWER_PID)), signal.SIGTERM)
+                os.killpg(int(read(VIEWER_PID)), signal.SIGKILL)
             except (ValueError, OSError):
                 pass
             self.send(200, b"ok", "text/plain")

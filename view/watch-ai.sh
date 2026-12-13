@@ -10,7 +10,8 @@ while true; do
   LINE=$(grep "^$MODEL|" /tmp/dashboard-models 2>/dev/null | head -1)
   ARCH=$(echo "$LINE" | cut -d'|' -f3); EMB=$(echo "$LINE" | cut -d'|' -f4)
   if [ -z "$LINE" ] || [ ! -f "models/active/$MODEL/status.pt" ]; then sleep 5; continue; fi
-  ./diablo-ai.py play-ai --gui --real-time --enable-animation --no-butcher --no-spells \
+  # own process group, so the player, its workers and its game can all be stopped together
+  setsid ./diablo-ai.py play-ai --gui --real-time --enable-animation --no-butcher --no-spells \
      --dungeon-level $LEVEL --cpu --cnn-arch $ARCH --embedding-dim $EMB \
      --env Diablo-ClearAllLevels-v17 --model $MODEL --episodes 1000 > /tmp/playai.log 2>&1 &
   PID=$!
@@ -19,6 +20,8 @@ while true; do
   for i in $(seq 1 10); do sleep 2; xdotool key --clearmodifiers Return 2>/dev/null; done
   # Play for 5 minutes (or until stopped from the dashboard), then stop this game only
   for i in $(seq 1 280); do kill -0 $PID 2>/dev/null || break; sleep 1; done
-  kill $PID 2>/dev/null; sleep 2
-  pkill -f "diablo-run-0-$PID-" 2>/dev/null
+  kill -TERM -- -$PID 2>/dev/null; sleep 3
+  kill -KILL -- -$PID 2>/dev/null; sleep 1
+  /view/cleanup-orphans.sh
+  rm -rf /tmp/diablo-run-0-$PID-*
 done

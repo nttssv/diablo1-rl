@@ -23,6 +23,8 @@ nên cho AI chơi không vi phạm điều khoản nào và không ảnh hưởn
 | `view/common.sh` | Hàm dùng chung: bật màn hình ảo, trang theo dõi, và chạy một lượt huấn luyện |
 | `view/start-all.sh` | Huấn luyện một mô hình, kèm bản game có đồ hoạ và trang theo dõi |
 | `view/exp1-ppo-vs-a2c.sh` | Thí nghiệm 1: huấn luyện PPO và A2C song song để so sánh |
+| `view/summary.py` | In bảng tóm tắt nhật ký huấn luyện của các mô hình |
+| `view/cleanup-orphans.sh` | Dọn tiến trình và bản game còn sót khi tiến trình cha đã dừng |
 | `view/watch-ai.sh` | Cho mô hình được chọn chơi trên màn hình, 5 phút nạp lại bản lưu mới một lần |
 
 ## Cách chạy

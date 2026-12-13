@@ -160,3 +160,73 @@ chất lượng học.
 Kết quả chỉ có ý nghĩa sau vài trăm nghìn bước. Khi đó ghi lại: phần thưởng và tỉ lệ qua tầng của mỗi mô hình tại
 cùng số bước và tại cùng thời điểm, và mô hình nào có đường ổn định hơn. Một lần chạy mỗi thuật toán là quá ít để
 kết luận chắc chắn; kết quả RL thay đổi nhiều theo seed.
+
+### Kết quả sau 71 phút (A2C đạt 1 triệu bước)
+
+Số liệu là trung bình theo từng đoạn của nhật ký huấn luyện (`python /view/summary.py exp1-ppo exp1-a2c`).
+
+**A2C** — 1.011.200 bước, 395 lần cập nhật:
+
+| Bước đã học | Phút | Phần thưởng TB mỗi ván | Tỉ lệ qua tầng | Bước TB mỗi ván | Entropy |
+|---|---|---|---|---|---|
+| 125.440 | 15 | −36,1 | 0,8% | 372 | 1,68 |
+| 250.880 | 27 | −36,6 | 1,0% | 467 | 1,61 |
+| 504.320 | 43 | −38,7 | 1,0% | 564 | 1,93 |
+| 757.760 | 57 | −45,3 | 1,8% | 775 | 2,15 |
+| 1.011.200 | 71 | −41,3 | 1,2% | 701 | 2,01 |
+
+**PPO** — dừng ở 143.360 bước sau 32 phút (xem sự cố bên dưới):
+
+| Bước đã học | Phút | Phần thưởng TB mỗi ván | Tỉ lệ qua tầng | Bước TB mỗi ván | Entropy |
+|---|---|---|---|---|---|
+| 17.920 | 5 | −53,0 | 1,6% | 343 | 2,81 |
+| 71.680 | 17 | −34,3 | 1,6% | 346 | 2,23 |
+| 107.520 | 24 | −45,4 | 0,0% | 552 | 1,72 |
+| 143.360 | 32 | −43,5 | 0,0% | 550 | 1,16 |
+
+Các lượt đánh giá riêng: PPO 0% qua tầng (28 lượt), A2C 0,6% (40 lượt gần nhất).
+
+### Đối chiếu với dự đoán
+
+| Dự đoán | Kết quả |
+|---|---|
+| A2C chạy nhiều bước hơn mỗi giây | Đúng: khoảng 149 so với 73 bước/giây khi cả hai cùng chạy |
+| PPO học được nhiều hơn từ cùng số bước | Không thấy: ở khoảng 143.000 bước PPO đạt −43,5, A2C khoảng −36; chênh lệch nằm trong mức nhiễu |
+| Đường của A2C giật hơn | Không thấy: PPO dao động mạnh hơn trong đoạn đã chạy |
+
+### Kết luận
+
+**Không thuật toán nào học được cách qua tầng.** Sau 1 triệu bước, A2C vẫn ở mức 1–2% qua tầng khi huấn luyện và
+dưới 1% khi đánh giá, phần thưởng không cải thiện (−36 lúc đầu, −41 lúc cuối). Thay đổi duy nhất rõ ràng là ván
+dài gần gấp đôi (372 lên 701 bước): AI sống lâu hơn nhưng không tiến gần hơn tới việc hoàn thành tầng.
+
+Thống kê sự kiện giải thích vì sao. Trong 650 ván của A2C ở giai đoạn đầu: mỗi ván có 331 bước đi không khám phá
+được gì so với 24 lần khám phá ô mới và 1,5 con quái bị giết; 51% ván kết thúc do chết, 43% do kẹt, 0,9% qua tầng.
+Phần thưởng +40 khi qua tầng hiếm tới mức AI gần như không bao giờ gặp, nên không có tín hiệu để học từ nó.
+
+Bài học: với phần thưởng thưa như vậy, đổi thuật toán cập nhật (A2C hay PPO) không giải quyết được vấn đề. Điều này
+khớp với ghi chú của tác giả gốc rằng RL thuần từ con số không không vượt qua được phần khám phá, và là lý do thí
+nghiệm tiếp theo nên là học bắt chước trước.
+
+Giới hạn của thí nghiệm: mỗi thuật toán chỉ chạy một lần với một seed, PPO chỉ có 143.000 bước, và hai thuật toán
+dùng bộ tối ưu khác nhau. Kết quả đủ để thấy cả hai đều kẹt, chưa đủ để xếp hạng chúng.
+
+### Sự cố: PPO bị dừng vì hết bộ nhớ
+
+Khoảng 32 phút sau khi bắt đầu, tiến trình PPO bị hệ thống dừng vì Docker hết bộ nhớ (7,8 GB dùng hết, vùng hoán đổi
+đầy). Nguyên nhân là lỗi trong `watch-ai.sh`: mỗi 5 phút script khởi động lại bản game có đồ hoạ nhưng lệnh dừng chỉ
+tắt tiến trình cha, để lại tiến trình con chiếm khoảng 290 MB mỗi lần. Lúc phát hiện có 15 tiến trình như vậy.
+
+Đã sửa:
+
+- `watch-ai.sh` chạy bản game trong nhóm tiến trình riêng và dừng cả nhóm; đã kiểm tra lại sau một lần đổi mô hình,
+  chỉ còn đúng hai tiến trình của bản đang chạy.
+- Thêm `cleanup-orphans.sh` để dọn tiến trình và bản game mồ côi.
+- PPO được chạy tiếp từ bản lưu ở 143.360 bước.
+
+Hệ quả cần nhớ khi đọc số liệu:
+
+- Từ phút 32 tới phút 73, A2C chạy một mình nên nhanh hơn (trung bình cả lượt 236 bước/giây). So sánh "theo thời
+  gian" giữa hai mô hình vì thế không còn công bằng; so sánh "theo số bước" vẫn dùng được.
+- Trong lúc dọn dẹp, một lệnh xoá nhầm các file tạm của bản game số 0 thuộc lượt A2C. Lượt này vẫn chạy tiếp không
+  báo lỗi vì các file đã được mở sẵn, nhưng nhật ký sự kiện của bản game đó từ thời điểm này không còn được ghi.
