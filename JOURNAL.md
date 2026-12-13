@@ -403,3 +403,13 @@ Dự đoán ghi trước:
 
 Những phút đầu: tốc độ khoảng 560 bước/giây (giai đoạn 1 là 240–300); `vL` từ khoảng 70 xuống khoảng 30; giống bot
 giữ ở 90%.
+
+### Tạm dừng giai đoạn 2 để tắt máy (22:20)
+
+Dừng ở lần cập nhật 1.260 (2,90 trên 4 triệu bước, sau 25 phút); bản lưu gần nhất ở lần 1.240. Sai số của critic giảm
+từ khoảng 70 xuống khoảng 30 trong vài phút đầu rồi gần như đi ngang; độ chính xác của critic từ 4% lên 12–15%. Giống
+bot giữ ở 90,5%, tới đích 35% qua 12 lần kiểm tra (actor bị đóng băng nên khác biệt so với 40% là dao động). Hai dự
+đoán của giai đoạn 2 đều đúng tới giờ.
+
+Chạy tiếp: bật container `dx`, rồi `docker exec -d dx bash -lc '/view/exp3-phase2.sh'` (lệnh có `--continue`).
+Việc còn lại: hết giai đoạn 2, rồi PPO tinh chỉnh trên nhiệm vụ tìm đích, rồi chuyển sang nhiệm vụ có quái.
