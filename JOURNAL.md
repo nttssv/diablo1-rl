@@ -359,9 +359,9 @@ chưa được học cách sửa khi đã lệch khỏi đường bot đi. Đây
 `exp3-ppo` dừng ở 558.080 bước sau 1 giờ 44 phút, vẫn chưa học được gì (entropy 2,38). Lượt bắt chước chạy tiếp một
 mình và nhanh lên từ khoảng 120 lên khoảng 220–250 bước/giây.
 
-### Hết giai đoạn 1 (20:51)
+### Hết giai đoạn 1 (21:51)
 
-Giai đoạn 1 tự dừng sau 1.010 lần cập nhật, khoảng 2,33 triệu bước, 3 giờ 40 phút. Trung bình mỗi 10 lần kiểm tra
+Giai đoạn 1 tự dừng sau 1.010 lần cập nhật, khoảng 2,32 triệu bước, 4 giờ 13 phút. Trung bình mỗi 10 lần kiểm tra
 (32 ván mỗi lần):
 
 | Lần kiểm tra | Tới đích | Giống bot |
@@ -387,7 +387,7 @@ gốc không lưu "mô hình tốt nhất"; bản cuối giai đoạn 1 được
 Lỗi thứ năm của mã gốc: bộ đếm kiên nhẫn lưu chung trong `status.pt` và không đặt lại khi đổi giai đoạn, nên giai đoạn
 2 sẽ dừng ngay khi khởi động. Đã sửa trong `patches/apple-silicon.patch`: đổi giai đoạn thì đếm lại từ 0.
 
-### Giai đoạn 2: khởi động bộ chấm điểm (bắt đầu 20:51)
+### Giai đoạn 2: khởi động bộ chấm điểm (bắt đầu 21:51)
 
 Khái niệm: mô hình có hai đầu ra. Đầu "actor" chọn nước đi; đầu "critic" ước lượng từ tình huống này sẽ thu được bao
 nhiêu phần thưởng. Giai đoạn 1 chỉ dạy actor. PPO dùng critic để biết một nước đi tốt hơn hay kém hơn mong đợi; nếu
