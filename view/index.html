@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Diablo RL — theo dõi huấn luyện</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#14161a; --panel:#1d2026; --line:#2c313a; --text:#e6e8ec; --muted:#98a1b0; --accent:#e0a040; --good:#5fbf7a; --bad:#e06060; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f4f5f7; --panel:#ffffff; --line:#d9dde3; --text:#1b1f26; --muted:#5d6675; --accent:#b06a00; --good:#1f8a45; --bad:#c03030; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  header span { color:var(--muted); }
+  main { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr); gap:12px; padding:12px; }
+  @media (max-width: 1000px) { main { grid-template-columns:1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; min-width:0; }
+  .panel h2 { font-size:12px; margin:0 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; font-weight:600; }
+  .game { padding:0; overflow:hidden; }
+  .game iframe { display:block; width:100%; aspect-ratio:4/3; border:0; background:#000; }
+  .game p { margin:0; padding:8px 12px; color:var(--muted); }
+  .side { display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .tile { border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-width:0; }
+  .tile b { display:block; font-size:19px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .tile small { color:var(--muted); }
+  svg { width:100%; height:130px; display:block; }
+  .axis { stroke:var(--line); stroke-width:1; }
+  .series { fill:none; stroke:var(--accent); stroke-width:2; }
+  .lbl { fill:var(--muted); font-size:10px; }
+  pre { margin:0; font:12px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:230px; overflow:auto; }
+  .note { color:var(--muted); margin:6px 0 0; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--bad); margin-right:6px; }
+  .dot.on { background:var(--good); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Diablo RL — theo dõi huấn luyện</h1>
+  <span id="hdr">đang tải…</span>
+</header>
+<main>
+  <section class="panel game">
+    <iframe id="vnc" title="Màn hình game"></iframe>
+    <p>Nhân vật do AI điều khiển, dùng bản mô hình lưu gần nhất. Màn hình tự khởi động lại vài phút một lần để nạp bản mới.</p>
+  </section>
+  <section class="side">
+    <div class="panel">
+      <h2>Tiến độ huấn luyện</h2>
+      <div class="tiles">
+        <div class="tile"><b id="t-frames">–</b><small>bước đã học</small></div>
+        <div class="tile"><b id="t-fps">–</b><small>bước / giây</small></div>
+        <div class="tile"><b id="t-dur">–</b><small>thời gian chạy</small></div>
+        <div class="tile"><b id="t-ret">–</b><small>phần thưởng TB mỗi ván</small></div>
+        <div class="tile"><b id="t-succ">–</b><small>tỉ lệ qua tầng</small></div>
+        <div class="tile"><b id="t-len">–</b><small>bước TB mỗi ván</small></div>
+      </div>
+      <p class="note" id="status"></p>
+    </div>
+    <div class="panel">
+      <h2>Phần thưởng trung bình mỗi ván (theo số bước đã học)</h2>
+      <svg id="c-ret" viewBox="0 0 400 130" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="panel">
+      <h2>Tỉ lệ qua tầng (theo số bước đã học)</h2>
+      <svg id="c-succ" viewBox="0 0 400 130" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="panel">
+      <h2>AI đang làm gì (ván đang hiển thị)</h2>
+      <pre id="events">–</pre>
+    </div>
+  </section>
+</main>
+<script>
+const host = location.hostname || "localhost";
+document.getElementById("vnc").src =
+  `http://${host}:6080/vnc.html?autoconnect=1&resize=scale&view_only=1&reconnect=1&reconnect_delay=2000`;
+
+const $ = id => document.getElementById(id);
+const fmtInt = n => n == null ? "–" : Math.round(n).toLocaleString("vi-VN");
+const fmtDur = s => { if (s == null) return "–"; s = Math.round(s);
+  const h = Math.floor(s/3600), m = Math.floor(s%3600/60);
+  return h ? `${h} giờ ${m} phút` : `${m} phút ${s%60} giây`; };
+
+function chart(svg, xs, ys, fmt) {
+  const W = 400, H = 130, L = 38, R = 6, T = 8, B = 18;
+  const pts = xs.map((x,i) => [x, ys[i]]).filter(p => p[1] != null && isFinite(p[1]));
+  if (pts.length < 2) { svg.innerHTML = `<text class="lbl" x="${W/2}" y="${H/2}" text-anchor="middle">chưa đủ dữ liệu</text>`; return; }
+  const x0 = pts[0][0], x1 = pts[pts.length-1][0];
+  let y0 = Math.min(...pts.map(p=>p[1])), y1 = Math.max(...pts.map(p=>p[1]));
+  if (y0 === y1) { y0 -= 1; y1 += 1; }
+  const sx = x => L + (x - x0) / (x1 - x0 || 1) * (W - L - R);
+  const sy = y => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
+  const d = pts.map((p,i) => (i ? "L" : "M") + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1)).join(" ");
+  svg.innerHTML =
+    `<line class="axis" x1="${L}" y1="${T}" x2="${L}" y2="${H-B}"/>` +
+    `<line class="axis" x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}"/>` +
+    `<text class="lbl" x="${L-4}" y="${T+8}" text-anchor="end">${fmt(y1)}</text>` +
+    `<text class="lbl" x="${L-4}" y="${H-B}" text-anchor="end">${fmt(y0)}</text>` +
+    `<text class="lbl" x="${L}" y="${H-4}">${fmtInt(x0)}</text>` +
+    `<text class="lbl" x="${W-R}" y="${H-4}" text-anchor="end">${fmtInt(x1)} bước</text>` +
+    `<path class="series" d="${d}"/>`;
+}
+
+async function refresh() {
+  try {
+    const s = await (await fetch("/api/status", {cache: "no-store"})).json();
+    const rows = s.rows, last = rows[rows.length - 1];
+    $("hdr").textContent = s.model ? `Mô hình: ${s.model}` : "Chưa có mô hình nào đang huấn luyện";
+    if (last) {
+      $("t-frames").textContent = fmtInt(last.frames);
+      $("t-fps").textContent = fmtInt(last.FPS);
+      $("t-dur").textContent = fmtDur(last.duration);
+      $("t-ret").textContent = last.rreturn0_mean == null ? "–" : last.rreturn0_mean.toFixed(1);
+      $("t-succ").textContent = last.success_rate == null ? "–" : (last.success_rate * 100).toFixed(0) + "%";
+      $("t-len").textContent = fmtInt(last.num_frames_mean);
+    }
+    const ck = s.checkpoint_time ? Math.round((s.now - s.checkpoint_time) / 60) : null;
+    $("status").innerHTML = `<span class="dot ${last ? "on" : ""}"></span>` +
+      (last ? `Lần cập nhật thứ ${fmtInt(last.update)}. ` : "Đang chờ lần cập nhật đầu tiên. ") +
+      (ck == null ? "Chưa lưu bản mô hình nào." : `Bản mô hình gần nhất lưu ${ck} phút trước.`);
+    const xs = rows.map(r => r.frames);
+    chart($("c-ret"), xs, rows.map(r => r.rreturn0_mean), v => v.toFixed(0));
+    chart($("c-succ"), xs, rows.map(r => r.success_rate == null ? null : r.success_rate * 100), v => v.toFixed(0) + "%");
+    $("events").textContent = s.events.length ? s.events.join("\n") : "Chưa có ván nào đang hiển thị.";
+  } catch (e) {
+    $("hdr").textContent = "Mất kết nối tới máy chủ trạng thái";
+  }
+}
+refresh(); setInterval(refresh, 3000);
+</script>
+</body>
+</html>

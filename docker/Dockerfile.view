@@ -1,0 +1,5 @@
+# Adds the virtual screen, browser viewer and helper tools on top of the CPU image.
+FROM devilutionx-ai:arm64-cpu
+RUN apt-get update -y && DEBIAN_FRONTEND=noninteractive apt-get install -y \
+      xvfb x11vnc novnc websockify xdotool x11-utils imagemagick && \
+    rm -rf /var/lib/apt/lists/*

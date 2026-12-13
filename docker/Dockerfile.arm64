@@ -1,0 +1,52 @@
+# CPU-only Linux build of DevilutionX-AI for Apple Silicon Macs.
+# Derived from the project's own Dockerfile: the CUDA base image is replaced
+# with plain Ubuntu, and the source tree is copied in directly.
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update -y && \
+    apt-get install -y build-essential git cmake gdb pkg-config \
+                   libsdl2-dev libsodium-dev libbz2-dev libfmt-dev \
+                   libgtest-dev libbenchmark-dev libgmock-dev \
+                   python3-pip python3-venv wget tmux vim-tiny ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m venv /root/venv
+COPY ./ai/requirements.txt /tmp/requirements.txt
+RUN /root/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt && \
+    rm /tmp/requirements.txt
+
+COPY . /root/devel/DevilutionX-AI
+
+RUN cmake -S /root/devel/DevilutionX-AI -B /root/devel/DevilutionX-AI/build \
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+          -DBUILD_TESTING=OFF \
+          -DDEBUG=ON \
+          -DUSE_SDL1=OFF \
+          -DHAS_KBCTRL=1 \
+          -DPREFILL_PLAYER_NAME=ON \
+          -DKBCTRL_BUTTON_DPAD_LEFT=SDLK_LEFT \
+          -DKBCTRL_BUTTON_DPAD_RIGHT=SDLK_RIGHT \
+          -DKBCTRL_BUTTON_DPAD_UP=SDLK_UP \
+          -DKBCTRL_BUTTON_DPAD_DOWN=SDLK_DOWN \
+          -DKBCTRL_BUTTON_X=SDLK_y \
+          -DKBCTRL_BUTTON_Y=SDLK_x \
+          -DKBCTRL_BUTTON_B=SDLK_a \
+          -DKBCTRL_BUTTON_A=SDLK_b \
+          -DKBCTRL_BUTTON_RIGHTSHOULDER=SDLK_RIGHTBRACKET \
+          -DKBCTRL_BUTTON_LEFTSHOULDER=SDLK_LEFTBRACKET \
+          -DKBCTRL_BUTTON_LEFTSTICK=SDLK_TAB \
+          -DKBCTRL_BUTTON_START=SDLK_RETURN \
+          -DKBCTRL_BUTTON_BACK=SDLK_LSHIFT
+
+RUN make -C /root/devel/DevilutionX-AI/build -j6
+
+RUN wget -nc https://github.com/diasurgical/devilutionx-assets/releases/download/v2/spawn.mpq \
+          -P /root/devel/DevilutionX-AI/build
+
+RUN cd /root/devel/DevilutionX-AI/ai && /root/venv/bin/python diablo-ai.py warmup
+
+RUN echo 'source /root/venv/bin/activate; cd /root/devel/DevilutionX-AI/ai' >> /root/.bashrc
+WORKDIR /root/devel/DevilutionX-AI/ai
+CMD ["/bin/bash"]

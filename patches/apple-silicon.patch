@@ -1,0 +1,30 @@
+diff --git a/.dockerignore b/.dockerignore
+index b66839c..1e96cb5 100644
+--- a/.dockerignore
++++ b/.dockerignore
+@@ -7,3 +7,8 @@ build/
+ __pycache__/
+ *.tmp
+ *.log
++
++.git/
++._*
++**/._*
++ai/models/
+diff --git a/ai/futex.py b/ai/futex.py
+index 44f161c..b2a49bf 100755
+--- a/ai/futex.py
++++ b/ai/futex.py
+@@ -8,7 +8,11 @@ Author: Roman Penyaev <r.peniaev@gmail.com>
+ import ctypes
+ 
+ libc = ctypes.CDLL("libc.so.6", use_errno=True)
+-SYS_futex = 202   # x86_64, check `unistd.h` for your arch
++import platform
++
++# futex syscall number depends on the CPU architecture
++# (local change: aarch64 support for running in a Linux container on Apple Silicon)
++SYS_futex = {"x86_64": 202, "aarch64": 98, "arm64": 98}[platform.machine()]
+ FUTEX_WAIT = 0
+ FUTEX_WAKE = 1
+ INT_MAX = (1<<31)-1

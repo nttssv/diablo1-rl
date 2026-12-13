@@ -1,0 +1,8 @@
+# upstream source is cloned by setup.sh, not stored here
+DevilutionX-AI/
+# training output
+models/
+logs/
+# macOS metadata
+._*
+.DS_Store
