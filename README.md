@@ -13,6 +13,8 @@ nên cho AI chơi không vi phạm điều khoản nào và không ảnh hưởn
 
 | Đường dẫn | Nội dung |
 |---|---|
+| `ALGORITHM.md` | Mô tả thuật toán đang dùng: PPO, mạng nơ-ron, phần thưởng, siêu tham số |
+| `JOURNAL.md` | Nhật ký: việc đã làm, số đo, tiến độ huấn luyện và quan sát |
 | `setup.sh` | Tải mã nguồn gốc, vá, dựng image Docker, khởi động container và bắt đầu huấn luyện |
 | `docker/Dockerfile.arm64` | Bản Linux arm64 chỉ dùng CPU (bản gốc cần GPU NVIDIA) |
 | `docker/Dockerfile.view` | Thêm màn hình ảo và noVNC để xem đồ hoạ game trên trình duyệt |
