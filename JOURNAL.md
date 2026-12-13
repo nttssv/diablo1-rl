@@ -358,3 +358,48 @@ chưa được học cách sửa khi đã lệch khỏi đường bot đi. Đây
 
 `exp3-ppo` dừng ở 558.080 bước sau 1 giờ 44 phút, vẫn chưa học được gì (entropy 2,38). Lượt bắt chước chạy tiếp một
 mình và nhanh lên từ khoảng 120 lên khoảng 220–250 bước/giây.
+
+### Hết giai đoạn 1 (20:51)
+
+Giai đoạn 1 tự dừng sau 1.010 lần cập nhật, khoảng 2,33 triệu bước, 3 giờ 40 phút. Trung bình mỗi 10 lần kiểm tra
+(32 ván mỗi lần):
+
+| Lần kiểm tra | Tới đích | Giống bot |
+|---|---|---|
+| 1–10 | 1,2% | 60% |
+| 11–20 | 7,2% | 75% |
+| 21–30 | 11,9% | 81% |
+| 31–40 | 19,1% | 85% |
+| 41–50 | 25,9% | 87% |
+| 51–60 | 30,0% | 88% |
+| 61–70 | 31,9% | 89% |
+| 71–80 | 38,8% | 90% |
+| 81–90 | 41,2% | 90% |
+| 91–100 | 39,4% | 90,5% |
+
+Tới đích khoảng 40% so với 0,3% của PPO từ đầu. Từ lần kiểm tra thứ 70 đường cong gần như đi ngang, nên dừng ở đây
+là hợp lý.
+
+Lý do nó tự dừng không phải vì "hết tiến bộ" theo nghĩa thật. Mã gốc dừng khi tỉ lệ thành công không tăng sau 100 lần
+kiểm tra, mà cờ thành công của nhiệm vụ này luôn bằng 0, nên bộ đếm kiên nhẫn tăng ở mọi lần kiểm tra. Cũng vì thế mã
+gốc không lưu "mô hình tốt nhất"; bản cuối giai đoạn 1 được sao lại thành `status-phase1.pt`.
+
+Lỗi thứ năm của mã gốc: bộ đếm kiên nhẫn lưu chung trong `status.pt` và không đặt lại khi đổi giai đoạn, nên giai đoạn
+2 sẽ dừng ngay khi khởi động. Đã sửa trong `patches/apple-silicon.patch`: đổi giai đoạn thì đếm lại từ 0.
+
+### Giai đoạn 2: khởi động bộ chấm điểm (bắt đầu 20:51)
+
+Khái niệm: mô hình có hai đầu ra. Đầu "actor" chọn nước đi; đầu "critic" ước lượng từ tình huống này sẽ thu được bao
+nhiêu phần thưởng. Giai đoạn 1 chỉ dạy actor. PPO dùng critic để biết một nước đi tốt hơn hay kém hơn mong đợi; nếu
+critic còn ngẫu nhiên thì những lần cập nhật đầu của PPO sẽ đẩy actor đi sai hướng và phá mất phần đã bắt chước được.
+Giai đoạn 2 đóng băng toàn bộ mô hình trừ critic, rồi dạy critic đoán phần thưởng trên các ván mẫu.
+
+Lệnh: `view/exp3-phase2.sh` (`--phase2`, tốc độ học 0,01, tổng 4 triệu bước tính cả giai đoạn 1, kiểm tra mỗi 20 lần
+cập nhật). Tác giả gốc dùng 0,1 rồi hạ xuống 0,01.
+
+Dự đoán ghi trước:
+1. Sai số của critic (`vL`) giảm rõ; tỉ lệ tới đích và độ giống bot không đổi, vì actor bị đóng băng.
+2. Nhanh hơn giai đoạn 1 vì chỉ cập nhật một phần nhỏ của mạng.
+
+Những phút đầu: tốc độ khoảng 560 bước/giây (giai đoạn 1 là 240–300); `vL` từ khoảng 70 xuống khoảng 30; giống bot
+giữ ở 90%.

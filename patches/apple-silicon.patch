@@ -43,10 +43,21 @@ index 44f161c..b2a49bf 100755
  FUTEX_WAKE = 1
  INT_MAX = (1<<31)-1
 diff --git a/ai/rl/imitation.py b/ai/rl/imitation.py
-index 7eb60a7..12350dc 100644
+index 7eb60a7..5dcb624 100644
 --- a/ai/rl/imitation.py
 +++ b/ai/rl/imitation.py
-@@ -660,7 +660,8 @@ class ImitationLearning(object):
+@@ -261,6 +261,10 @@ class ImitationLearning(object):
+         train_mode = status.get("il_train_mode")
+         self.train_mode_changed = (train_mode != (train_policy, train_critic))
+         status["il_train_mode"] = (train_policy, train_critic)
++        if self.train_mode_changed:
++            # (local change: a new phase starts with fresh patience; otherwise
++            # a phase that ran out of patience makes the next one stop at once)
++            status['patience'] = 0
+         if not self.train_mode_changed:
+             # We load the optimizer state if this is a continuation of
+             # the training
+@@ -660,7 +664,8 @@ class ImitationLearning(object):
  
                  # Per-level average for multi-level keys, scalar for others
                  for key in log:
@@ -56,7 +67,7 @@ index 7eb60a7..12350dc 100644
  
                  L = self.acmodel.num_hierarchy_levels
                  _lvl = lambda v: list(np.atleast_1d(v))
-@@ -675,7 +676,7 @@ class ImitationLearning(object):
+@@ -675,7 +680,7 @@ class ImitationLearning(object):
                  hdr = (f"U {status['update']} | F {status['num_frames']:06}"
                         f" | FPS {fps:04.0f} | D {total_elapsed_time:.0f}")
                  if L == 1:
@@ -65,7 +76,7 @@ index 7eb60a7..12350dc 100644
                      self.txt_logger.info(hdr + mv + f" | ∇ {log['grad_norm']:.3f}")
                  else:
                      self.txt_logger.info(hdr + f" | ∇ {log['grad_norm']:.3f}")
-@@ -751,8 +752,10 @@ class ImitationLearning(object):
+@@ -751,8 +756,10 @@ class ImitationLearning(object):
                  custom_dict = {"duration": total_elapsed_time,
                                 "frames": status["num_frames"],
                                 "success_rate": mean_success_rate,
