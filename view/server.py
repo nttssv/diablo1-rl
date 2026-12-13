@@ -19,6 +19,7 @@ KEEP = ["update", "frames", "FPS", "duration", "rreturn0_mean", "success_rate",
         "policy_accuracy"]
 # An imitation-learning log has other column names: show its validation results
 # (the model playing on its own) in the same charts as a reinforcement-learning run.
+GOAL_REWARD = 20.0
 IL_ALIASES = {"rreturn0_mean": "validation_return", "success_rate": "validation_success_rate",
               "entropy_lvl0": "entropy", "policy_accuracy": "validation_policy_accuracy"}
 
@@ -35,7 +36,8 @@ def models():
     for line in read(MODELS_FILE).splitlines():
         parts = line.split("|")
         if len(parts) >= 2:
-            out.append({"name": parts[0], "label": parts[1]})
+            out.append({"name": parts[0], "label": parts[1],
+                        "opts": parts[4] if len(parts) > 4 else ""})
     return out
 
 
@@ -169,6 +171,14 @@ class Handler(BaseHTTPRequestHandler):
                 m["rows"] = training_rows(m["name"]) or imitation_rows(m["name"])
                 m["evals"] = eval_results(m["name"])
                 m["checkpoint_time"] = checkpoint_time(m["name"])
+                # The FindRandomGoal task never reports "success"; its only reward is
+                # +20 for reaching the goal, so the success rate is the mean reward / 20.
+                if "FindRandomGoal" in m.pop("opts"):
+                    for r in m["rows"]:
+                        if r.get("rreturn0_mean") is not None:
+                            r["success_rate"] = r["rreturn0_mean"] / GOAL_REWARD
+                    for e in m["evals"]:
+                        e["success"] = e["reward"] / GOAL_REWARD
             body = json.dumps({"now": time.time(), "models": ms,
                                "viewer_model": read(VIEWER_MODEL),
                                "events": viewer_events()}).encode()

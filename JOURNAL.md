@@ -316,3 +316,40 @@ lần cập nhật. Lượt bắt chước chạy thật từ 17:37; tiến trì
 | Tự chơi tới đích | 0% (3 lần kiểm tra, 32 ván mỗi lần) | 0% khi huấn luyện và đánh giá |
 
 Chưa mô hình nào tới được đích. Tỉ lệ giống bot tăng đúng như dự đoán 2; còn quá sớm để nói về dự đoán 1 và 3.
+
+### Đính chính cách đo (18:55)
+
+Các con số "tự chơi tới đích 0%" ghi ở trên là **sai cách đo**, không phải kết quả thật. Nhiệm vụ
+`Diablo-FindRandomGoal-v0` là bản cũ trong mã gốc và không bao giờ báo cờ "thành công", nên cột thành công luôn bằng 0
+dù mô hình có tới đích. Phần thưởng của nhiệm vụ này chỉ có một loại: +20 khi tới đích, 0 trong mọi trường hợp khác
+(kiểm tra trong `diablo_env.py`, lớp `DiabloEnv_FindRandomGoal_v0`). Vì vậy tỉ lệ tới đích thật = phần thưởng trung
+bình mỗi ván / 20. Trang theo dõi đã được sửa để tính theo cách này.
+
+Hệ quả thứ hai: nhiệm vụ này không có phần thưởng nhỏ dọc đường (khám phá ô mới...) như thí nghiệm 1. PPO từ đầu chỉ
+nhận tín hiệu khi tình cờ đi trúng ô đích.
+
+### Kết quả sau 75 phút bắt chước và 95 phút PPO (18:51)
+
+| | Bắt chước | PPO từ đầu |
+|---|---|---|
+| Bước đã học | 486.951 | 517.120 |
+| Giống bot trên ván kiểm tra chưa từng thấy | 44% → 80% | – |
+| Tới đích khi tự chơi thử, 10 lần kiểm tra đầu | 1,2% | – |
+| Tới đích khi tự chơi thử, 10 lần kiểm tra gần nhất | 6,9% (32 ván mỗi lần) | 0,3% (41 lượt gần nhất, 8 ván mỗi lượt) |
+| Tới đích khi huấn luyện (có yếu tố ngẫu nhiên) | – | 1,4% → 3,7% → 1,2% → 1,0% theo bốn phần tư |
+| Entropy | 2,0 → 0,68 | 2,38, không đổi |
+
+Từng lần kiểm tra của mô hình bắt chước (giống bot : tới đích):
+44%:0, 53%:0, 55%:0, 58%:3%, 61%:0, 62%:0, 66%:0, 66%:0, 69%:3%, 70%:6%, 72%:9%, 71%:6%, 73%:3%, 76%:9%, 75%:6%,
+77%:12%, 75%:9%, 76%:3%, 78%:3%, 80%:9%.
+
+### Đối chiếu với dự đoán
+
+| Dự đoán | Kết quả tới giờ |
+|---|---|
+| 1. Bắt chước tới đích nhiều hơn PPO trong cùng thời gian | Đúng tới giờ: khoảng 7% so với 0,3% khi chơi thử. Mỗi lần kiểm tra chỉ 32 ván nên từng con số dao động mạnh (3% tới 12%) |
+| 2. Giống bot tăng trước, tới đích tăng trễ hơn | Đúng: giống bot lên 66% mà tới đích vẫn gần 0; chỉ từ khoảng 70% trở lên mới tới đích đều |
+| 3. PPO khá hơn thí nghiệm 1 nhưng vẫn thấp | Không so được: nhiệm vụ và phần thưởng khác hẳn. PPO ở đây không học được gì: entropy đứng yên ở 2,38, tức vẫn chơi gần như ngẫu nhiên; 1–4% tới đích khi huấn luyện là do đi ngẫu nhiên trúng đích |
+
+Nhận xét: giống bot 80% nghe cao nhưng một ván dài khoảng 270 bước, nên vẫn có hàng chục nước sai mỗi ván, và mô hình
+chưa được học cách sửa khi đã lệch khỏi đường bot đi. Đây là điểm yếu quen thuộc của học bắt chước thuần.
