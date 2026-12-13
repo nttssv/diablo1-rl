@@ -353,3 +353,8 @@ Từng lần kiểm tra của mô hình bắt chước (giống bot : tới đí
 
 Nhận xét: giống bot 80% nghe cao nhưng một ván dài khoảng 270 bước, nên vẫn có hàng chục nước sai mỗi ván, và mô hình
 chưa được học cách sửa khi đã lệch khỏi đường bot đi. Đây là điểm yếu quen thuộc của học bắt chước thuần.
+
+### Dừng lượt PPO đối chứng (19:00)
+
+`exp3-ppo` dừng ở 558.080 bước sau 1 giờ 44 phút, vẫn chưa học được gì (entropy 2,38). Lượt bắt chước chạy tiếp một
+mình và nhanh lên từ khoảng 120 lên khoảng 220–250 bước/giây.
